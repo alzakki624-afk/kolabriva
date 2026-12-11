@@ -148,46 +148,25 @@ jobs:
           docker compose exec -T app php artisan view:cache
           docker compose exec -T app sh -ec 'test ! -e .env && test ! -e .env.testing'
           docker compose run --rm --no-deps -T -e APP_ENV=production -e APP_URL=https://kolabriva.example.test -e SESSION_SECURE_COOKIE=true -e MAIL_MAILER=smtp -e MAIL_HOST=smtp.example.test -e MAIL_FROM_ADDRESS=info@kolabriva.example.test app php artisan kolabriva:check-production
-      - name: Prepare isolated browser accounts
-        env:
-          FIXTURE_COUNT: ${{ inputs.run_load && '100' || '3' }}
-        run: |
-          mkdir -m 700 "$RUNNER_TEMP/kolabriva-browser"
-          docker compose run --rm --no-deps --user "$(id -u):$(id -g)" -e APP_ENV=testing \
-            -v "$PWD/tests/load:/qa:ro" -v "$RUNNER_TEMP/kolabriva-browser:/qa-results" \
-            migrate php -d sys_temp_dir=/qa-results /qa/prepare.php "$FIXTURE_COUNT" --admin
-          fixture="$(find "$RUNNER_TEMP/kolabriva-browser" -type f -name 'kolabriva-qa-*' -print -quit)"
-          test -s "$fixture"
-          echo "TEST_ACCOUNTS_FILE=$fixture" >> "$GITHUB_ENV"
-          echo "TEST_ADMIN_ACCOUNTS_FILE=$fixture" >> "$GITHUB_ENV"
-          echo "TEST_MODULE_ACCOUNTS_FILE=$fixture" >> "$GITHUB_ENV"
-          mkdir -m 700 "$RUNNER_TEMP/kolabriva-sound"
-          docker compose run --rm --no-deps --user "$(id -u):$(id -g)" -e APP_ENV=testing \
-            -v "$PWD/tests/load:/qa:ro" -v "$RUNNER_TEMP/kolabriva-sound:/qa-results" \
-            migrate php -d sys_temp_dir=/qa-results /qa/prepare.php 3
-          sound_fixture="$(find "$RUNNER_TEMP/kolabriva-sound" -type f -name 'kolabriva-qa-*' -print -quit)"
-          test -s "$sound_fixture"
-          echo "TEST_SOUND_ACCOUNTS_FILE=$sound_fixture" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Verify responsive pages, preferences and keyboard controls in Chrome
-        working-directory: tests/browser
         run: |
-          npm ci --no-audit
-          npm run test:notification-delivery
-          npm test
-          npm run test:profile-photo
-          npm run test:navbar
-          npm run test:admin
-          npm run test:admin-gallery
-          npm run test:form-images
-          npm run test:native-modules
-          npm run test:member-modules
-          npm run test:campus-features
-          npm run test:campus-content
-          npm run test:a11y-admin
-          npm run test:a11y
+          set -euo pipefail
+          npm --prefix tests/browser ci --no-audit
+          suites=(test:notification-delivery test test:profile-photo test:navbar test:admin
+            test:admin-gallery test:form-images test:native-modules test:member-modules
+            test:campus-features test:campus-content test:a11y-admin test:a11y)
+          for suite in "${suites[@]}"; do
+            # Each suite represents independent users with their own data and API quota.
+            options=(--admin)
+            if [[ "$suite" == test:notification-delivery ]]; then options=(); fi
+            fixture="$(bash tests/load/ci-fixture.sh 3 "${options[@]}")"
+            TEST_ACCOUNTS_FILE="$fixture" TEST_ADMIN_ACCOUNTS_FILE="$fixture" \
+              TEST_MODULE_ACCOUNTS_FILE="$fixture" TEST_SOUND_ACCOUNTS_FILE="$fixture" \
+              npm --prefix tests/browser run "$suite"
+          done
       - name: Install k6 for requested load run
         if: inputs.run_load
         uses: grafana/setup-k6-action@v1
@@ -198,7 +177,8 @@ jobs:
         run: |
           docker compose up -d --no-build --scale app=2 --wait --wait-timeout 180
           k6 run --quiet tests/load/public-smoke.js
-          TEST_USERS_JSON="$(cat "$TEST_ACCOUNTS_FILE")" k6 run --quiet tests/load/authenticated-api.js
+          load_fixture="$(bash tests/load/ci-fixture.sh 100)"
+          TEST_USERS_JSON="$(cat "$load_fixture")" k6 run --quiet tests/load/authenticated-api.js
       - name: Stop CI services
         if: always()
         run: docker compose down --volumes
