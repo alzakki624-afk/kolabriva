@@ -1,0 +1,117 @@
+/* Only the glass is clipped. Menus, focus rings and search results can extend past its edge. */
+html :is(.wk-shell, .pub-header, .pub-auth-nav, .pub-info-header, .shared-work-header, .ad-header) {
+    --nav-contour: url("./navigation-contour.svg");
+    --nav-lip-depth: 14px;
+    --nav-opacity: calc(1 - (1 - var(--glass-opacity)) * var(--glass-intensity) * .77);
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    isolation: isolate;
+    background: transparent;
+    border-bottom: 0;
+}
+
+.wk .wk-shell { padding-inline: clamp(10px, 1.8vw, 20px) }
+.pub-info-header, .shared-work-header { padding-inline: clamp(10px, 1.8vw, 20px) }
+.shared-work-header { min-height: 58px }
+@media (min-width: 1100px) {
+    .pub-auth-nav { padding-inline: clamp(16px, 1.8vw, 24px) }
+}
+.wk .wk-main { padding-block-start: max(22px, var(--frame-gap)) }
+.wk .wk-shell + main :is(a, button, input, textarea, [id]) {
+    scroll-margin-block-start: calc(var(--header-height) + 24px);
+}
+.wk .wk-skip:focus { z-index: 16 }
+
+:is(.wk-shell, .pub-header, .pub-auth-nav, .pub-info-header, .shared-work-header, .ad-header)::before,
+:is(.wk-shell, .pub-header, .pub-auth-nav, .pub-info-header, .shared-work-header, .ad-header)::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 calc(-1 * var(--nav-lip-depth));
+    pointer-events: none;
+    -webkit-mask: var(--nav-contour) center / 100% 100% no-repeat;
+    mask: var(--nav-contour) center / 100% 100% no-repeat;
+}
+
+:is(.wk-shell, .pub-header, .pub-auth-nav, .pub-info-header, .shared-work-header, .ad-header)::before {
+    z-index: -2;
+    background:
+        radial-gradient(ellipse 17% 125% at 50% 118%, rgb(var(--tint-rgb) / calc(.21 * var(--glass-intensity))), transparent 84%),
+        linear-gradient(108deg, rgb(var(--glint-rgb) / calc(.36 * var(--glint) * var(--glass-intensity))), transparent 34%, rgb(var(--glint-rgb) / calc(.16 * var(--glint) * var(--glass-intensity))) 68%, transparent),
+        rgb(var(--glass-rgb) / var(--nav-opacity));
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
+    box-shadow: inset 0 1px 0 rgb(var(--glint-rgb) / calc(.66 * var(--glint)));
+}
+
+/* Subtract a raised copy of the same silhouette to draw one continuous refractive rim. */
+:is(.wk-shell, .pub-header, .pub-auth-nav, .pub-info-header, .shared-work-header, .ad-header)::after {
+    z-index: -1;
+    background: linear-gradient(108deg, rgb(var(--tint-rgb) / .64), rgb(var(--glint-rgb) / var(--glint)) 26%, rgb(var(--tint-rgb) / .76) 51%, rgb(var(--glint-rgb) / var(--glint)) 76%, rgb(var(--tint-rgb) / .62));
+    -webkit-mask-image: var(--nav-contour), var(--nav-contour);
+    mask-image: var(--nav-contour), var(--nav-contour);
+    -webkit-mask-position: center, center -1.5px;
+    mask-position: center, center -1.5px;
+    -webkit-mask-composite: source-out;
+    mask-composite: subtract;
+}
+
+.wk-side, .ad-rail, .ad-mobile-nav,
+.wk .wk-dock.glass {
+    background: var(--glass-background);
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
+    border-color: var(--glass-edge);
+    box-shadow: var(--glass-shadow);
+}
+
+html[data-intro="opening"]::before,
+html[data-intro="opening"]::after {
+    content: "";
+    position: fixed;
+    pointer-events: none;
+}
+
+html[data-intro="opening"]::before {
+    inset: 0;
+    z-index: 20;
+    background: var(--surface);
+    animation: kolabriva-reveal .72s ease-out both;
+}
+
+html[data-intro="opening"]::after {
+    inset: 0;
+    z-index: 21;
+    width: clamp(50px, 6vw, 68px);
+    height: clamp(50px, 6vw, 68px);
+    margin: auto;
+    background: url("../mark.svg") center / contain no-repeat;
+    animation: kolabriva-intro .72s ease-in-out both;
+}
+
+@keyframes kolabriva-intro {
+    0% { opacity: 0; transform: translateY(4px) scale(.96) }
+    22%, 58% { opacity: 1; transform: translateY(0) scale(1) }
+    100% { opacity: 0; transform: translateY(-3px) scale(1.015) }
+}
+
+@keyframes kolabriva-reveal {
+    0%, 55% { opacity: 1 }
+    100% { opacity: 0 }
+}
+
+@media (prefers-reduced-motion: reduce), print {
+    html[data-intro]::before, html[data-intro]::after { display: none }
+}
+
+html[data-intro][data-reduce-motion="true"]::before,
+html[data-intro][data-reduce-motion="true"]::after { display: none }
+
+@media (forced-colors: active) {
+    html :is(.wk-shell, .pub-header, .pub-auth-nav, .pub-info-header, .shared-work-header, .ad-header) {
+        background: Canvas;
+        border-bottom: 1px solid CanvasText;
+    }
+    :is(.wk-shell, .pub-header, .pub-auth-nav, .pub-info-header, .shared-work-header, .ad-header)::before,
+    :is(.wk-shell, .pub-header, .pub-auth-nav, .pub-info-header, .shared-work-header, .ad-header)::after { display: none }
+}

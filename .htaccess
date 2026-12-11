@@ -1,0 +1,10 @@
+# Laragon auto-vhost with the repository root as DocumentRoot.
+<IfModule mod_negotiation.c>
+    Options -MultiViews
+</IfModule>
+Options -Indexes
+RewriteEngine On
+RewriteRule "(^|/)\." - [F,END]
+RewriteRule ^(?:server|matcher|infra|docs|tests|vendor)(?:/|$) - [F,END,NC]
+RewriteRule ^assets/(.+)$ server/public/assets/$1 [END]
+RewriteRule ^ server/public/index.php [END]

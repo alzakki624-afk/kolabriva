@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Kolabriva">
+  <rect width="64" height="64" rx="18" fill="#172a3a"/>
+  <path fill="#f4fbff" d="M14 15h10v34H14zM28 28l12-13h12L35 33h-7z"/>
+  <path fill="#a5cfe4" d="M26 37l9-5 17 17H38z"/>
+</svg>

@@ -1,0 +1,177 @@
+name: Kolabriva Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag Git yang sudah ada pada commit yang lulus CI
+        required: true
+        default: v0.2.0
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: kolabriva-release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ inputs.tag }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.check.outputs.sha }}
+      publish: ${{ steps.check.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the release tag, notes and CI result
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == "refs/heads/$DEFAULT_BRANCH" ]]
+          [[ "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          sha="$(gh api "repos/$GH_REPO/commits/$RELEASE_TAG" --jq .sha)"
+          [[ "$sha" == "$GITHUB_SHA" && "$(git rev-parse HEAD)" == "$sha" ]]
+          test -s "docs/releases/$RELEASE_TAG.md"
+
+          gh run list --repo "$GH_REPO" --workflow ci.yml --branch "$DEFAULT_BRANCH" \
+            --commit "$sha" --status success --json headSha,event |
+            jq -e --arg sha "$sha" 'any(.[]; .headSha == $sha and (.event == "push" or .event == "workflow_dispatch"))' >/dev/null
+
+          published="$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" |
+            jq -rs --arg tag "$RELEASE_TAG" 'any(.[][]; .tag_name == $tag and (.draft | not))')"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          if [[ "$published" == true ]]; then
+            echo "Release $RELEASE_TAG is already published. Its versioned packages and assets are preserved."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  packages:
+    needs: verify
+    if: needs.verify.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: php
+            dockerfile: Dockerfile
+            description: Aplikasi Laravel, pekerja antrean, penjadwal dan migrasi Kolabriva.
+          - service: web
+            dockerfile: infra/nginx/Dockerfile
+            description: Nginx dan aset antarmuka Kolabriva.
+          - service: matcher
+            dockerfile: matcher/Dockerfile
+            description: Layanan pencocokan dan halaman publik Laravel Rust Kolabriva.
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - name: Build and publish the versioned image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SERVICE: ${{ matrix.service }}
+          DOCKERFILE: ${{ matrix.dockerfile }}
+          DESCRIPTION: ${{ matrix.description }}
+          COMMIT_SHA: ${{ needs.verify.outputs.sha }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/kolabriva-$SERVICE"
+          docker buildx build --platform linux/amd64 --pull --push --provenance=mode=min \
+            --file "$DOCKERFILE" --metadata-file "$RUNNER_TEMP/build.json" \
+            --tag "$image:$RELEASE_TAG" --tag "$image:sha-$COMMIT_SHA" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GH_REPO" \
+            --label "org.opencontainers.image.revision=$COMMIT_SHA" \
+            --label "org.opencontainers.image.version=$RELEASE_TAG" \
+            --label "org.opencontainers.image.description=$DESCRIPTION" .
+
+          digest="$(jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' "$RUNNER_TEMP/build.json")"
+          for tag in "$RELEASE_TAG" "sha-$COMMIT_SHA"; do
+            actual="$(docker buildx imagetools inspect "$image:$tag" | awk '$1 == "Digest:" && !seen++ {print $2}')"
+            [[ "$actual" == "$digest" ]]
+          done
+          printf '%s@%s\n' "$image" "$digest" > "$RUNNER_TEMP/$SERVICE.txt"
+          docker pull --platform linux/amd64 "$image@$digest"
+          docker tag "$image@$digest" "$image:$RELEASE_TAG"
+          actual_sha="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image:$RELEASE_TAG")"
+          [[ "$actual_sha" == "$COMMIT_SHA" ]]
+          archive="$RUNNER_TEMP/kolabriva-$SERVICE-$RELEASE_TAG-linux-amd64.tar.gz"
+          docker save "$image:$RELEASE_TAG" | gzip -1 -n > "$archive"
+          gzip --test "$archive"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-image-${{ matrix.service }}
+          path: |
+            ${{ runner.temp }}/${{ matrix.service }}.txt
+            ${{ runner.temp }}/kolabriva-${{ matrix.service }}-${{ inputs.tag }}-linux-amd64.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: [verify, packages]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-image-*
+          path: ${{ runner.temp }}/kolabriva-digests
+          merge-multiple: true
+      - name: Publish the release and checksum manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_SHA: ${{ needs.verify.outputs.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GH_REPO/commits/$RELEASE_TAG" --jq .sha)" == "$COMMIT_SHA" ]]
+          notes="$PWD/docs/releases/$RELEASE_TAG.md"
+          cd "$RUNNER_TEMP/kolabriva-digests"
+          printf '# Kolabriva %s · linux/amd64\n# Commit %s\n' "$RELEASE_TAG" "$COMMIT_SHA" > images.txt
+          archives=()
+          for service in php web matcher; do
+            ref="$(cat "$service.txt")"
+            prefix="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/kolabriva-$service@"
+            [[ "$ref" == "$prefix"* && "${ref#"$prefix"}" =~ ^sha256:[0-9a-f]{64}$ ]]
+            printf '%s\n' "$ref" >> images.txt
+            archive="kolabriva-$service-$RELEASE_TAG-linux-amd64.tar.gz"
+            test -s "$archive"
+            archives+=("$archive")
+          done
+          sha256sum images.txt "${archives[@]}" > SHA256SUMS
+          sha256sum --check SHA256SUMS
+
+          if gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json isDraft > release.json; then
+            jq -e .isDraft release.json >/dev/null
+          else
+            gh release create "$RELEASE_TAG" --repo "$GH_REPO" --draft --verify-tag \
+              --title "Kolabriva $RELEASE_TAG" --notes-file "$notes"
+          fi
+          gh release upload "$RELEASE_TAG" images.txt SHA256SUMS "${archives[@]}" --repo "$GH_REPO" --clobber
+          gh release edit "$RELEASE_TAG" --repo "$GH_REPO" --title "Kolabriva $RELEASE_TAG" \
+            --notes-file "$notes" --draft=false

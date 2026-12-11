@@ -1,0 +1,50 @@
+{
+  "run": "01-fpm-baseline",
+  "started_at": "2026-12-11T11:34:42+07:00",
+  "generator": "k6 v2.4.0 (Windows)",
+  "environment": {
+    "host": "WSL2 Ubuntu",
+    "vcpus": 8,
+    "memory_gib": 3.75,
+    "php": "8.4.27 FPM",
+    "postgresql": "18.7",
+    "rust_profile": "debug",
+    "app_replicas": 2,
+    "fpm_max_children_per_replica": 20,
+    "fpm_database_connection_reuse": false,
+    "laravel_config_and_route_cache": false
+  },
+  "scenario": {
+    "synthetic_accounts": 100,
+    "ramp_up_seconds": 300,
+    "full_capacity_seconds": 90,
+    "ramp_down_seconds": 15,
+    "requests_per_iteration": 5,
+    "think_time_seconds": 5,
+    "peak_virtual_users": 100
+  },
+  "http": {
+    "requests": 7340,
+    "failed": 0,
+    "requests_per_second": 17.600828
+  },
+  "iterations": 1428,
+  "checks": {
+    "passed": 7240,
+    "total": 7240
+  },
+  "dashboard_latency_ms": {
+    "mean": 2560.0,
+    "min": 92.86,
+    "median": 2390.0,
+    "max": 11400.0,
+    "p90": 5000.0,
+    "p95": 5710.0,
+    "p99": 8030.0
+  },
+  "thresholds": {
+    "dashboard_p95_lt_1500ms": false,
+    "http_failure_rate_lt_2_percent": true,
+    "check_pass_rate_gt_98_percent": true
+  }
+}

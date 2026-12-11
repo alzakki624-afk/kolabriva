@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" fill="white">
+  <!-- The lower edge is 14 units above the tip, regardless of the header's height. -->
+  <rect y="-14" width="100%" height="100%" rx="18"/>
+  <rect width="100%" height="10"/>
+  <svg x="50%" y="100%" width="1" height="1" overflow="visible">
+    <path d="M-66-16H66v2C49-14 43-12 33-6C24-1 18 0 8 0H-8C-18 0-24-1-33-6C-43-12-49-14-66-14Z"/>
+  </svg>
+</svg>

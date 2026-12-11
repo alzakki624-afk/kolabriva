@@ -1,0 +1,146 @@
+.wk-placeholder {
+    --sk-ink: color-mix(in srgb, var(--muted) 18%, var(--panel-bg));
+    --sk-soft: color-mix(in srgb, var(--muted) 8%, var(--surface));
+    pointer-events: none;
+}
+.wk-placeholder i {
+    display: block;
+    max-width: 100%;
+    border-radius: 9px;
+    background: var(--sk-ink);
+}
+.wk-placeholder .sk-heading {
+    width: min(11em, 42%);
+    height: 18px;
+}
+.wk-placeholder .sk-line {
+    width: 64%;
+    height: 15px;
+}
+.wk-placeholder .sk-tools {
+    width: 75px;
+    height: 20px;
+}
+.wk-placeholder .sk-day-label {
+    width: 36%;
+    height: 9px;
+    margin-top: 3px;
+}
+.wk-placeholder .sk-focus {
+    justify-content: space-between;
+    background: linear-gradient(120deg, var(--sk-ink), var(--sk-soft));
+}
+.wk-placeholder .sk-focus i {
+    background: var(--surface);
+}
+.wk-placeholder .sk-focus .sk-line {
+    width: 58%;
+    height: 25px;
+}
+.wk-placeholder .sk-pill {
+    width: 132px;
+    height: 44px;
+    border-radius: 32px;
+}
+.wk-placeholder .sk-photo {
+    background: linear-gradient(155deg, var(--sk-soft), var(--sk-ink));
+}
+.wk-placeholder .sk-ai-art {
+    border-radius: 14px;
+    background: linear-gradient(140deg, var(--sk-soft), var(--sk-ink));
+}
+.wk-placeholder .sk-ai-art::before {
+    content: none;
+}
+.wk-placeholder .sk-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 16px;
+}
+.wk-placeholder .sk-count {
+    width: 1.45em;
+    height: 1.3em;
+}
+.wk-placeholder .wk-metrics .sk-action {
+    height: 46px;
+}
+.wk-placeholder .sk-paint {
+    color: transparent;
+    background: var(--sk-ink);
+    border-radius: 0.25em;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+}
+.wk-placeholder .sk-summary {
+    width: min(290px, 69vw);
+    height: 14px;
+    margin-top: 10px;
+}
+.wk-placeholder .sk-action {
+    width: 95px;
+    height: 44px;
+    border-radius: 28px;
+}
+.wk-placeholder .sk-search {
+    min-height: 43px;
+}
+.wk-placeholder .sk-select {
+    width: 124px;
+    height: 44px;
+    background: var(--sk-soft);
+    border-radius: 12px;
+}
+.wk-placeholder .sk-disclosure {
+    display: inline-block;
+    padding: 8px 2px;
+}
+.wk-placeholder .sk-project-summary {
+    padding-block: 9px;
+}
+.wk-placeholder .sk-profile {
+    min-height: 200px;
+}
+@media (max-width: 520px) {
+    .wk-placeholder .sk-profile {
+        min-height: 250px;
+    }
+}
+@media (max-width: 359px) {
+    .wk-placeholder .sk-select {
+        width: 100%;
+    }
+}
+.wk-placeholder .sk-card {
+    min-height: 175px;
+}
+.wk-placeholder .sk-stack {
+    display: grid;
+    gap: 12px;
+}
+.wk-placeholder .sk-message {
+    width: 85%;
+    height: 52px;
+    background: var(--sk-soft);
+}
+.wk-placeholder .wk-chat-start > span {
+    background: var(--sk-ink);
+}
+.wk-placeholder .sk-composer {
+    width: 100%;
+    height: 4.25rem;
+}
+.wk-placeholder .sk-send {
+    width: 100%;
+    height: 44px;
+    border-radius: 24px;
+}
+@media (prefers-reduced-motion: no-preference) {
+    :root:not([data-reduce-motion='true']) .wk-placeholder :is(i, .sk-photo) {
+        animation: wk-wait 2.4s ease-in-out infinite alternate;
+    }
+}
+@keyframes wk-wait {
+    to {
+        opacity: 0.6;
+    }
+}

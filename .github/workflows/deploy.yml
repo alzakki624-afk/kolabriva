@@ -1,0 +1,55 @@
+name: Kolabriva Production Deploy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: kolabriva-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy a CI-verified commit
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 90
+    steps:
+      - name: Verify CI passed for this exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          conclusion="$(gh run list --repo "$GH_REPO" --workflow ci.yml --commit "$COMMIT_SHA" --json status,conclusion --jq '[.[] | select(.status == "completed" and .conclusion == "success")] | length')"
+          test "$conclusion" -gt 0 || { echo "No successful Kolabriva CI run found for $COMMIT_SHA" >&2; exit 1; }
+
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Build, migrate, and roll out on the server
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test -n "$DEPLOY_HOST" && test -n "$DEPLOY_USER" && test -n "$DEPLOY_PATH"
+          remote_path="$(printf '%q' "$DEPLOY_PATH")"
+          remote_command="cd ${remote_path} && git fetch --prune origin main && git checkout --detach '${COMMIT_SHA}' && export IMAGE_TAG='${COMMIT_SHA}' && docker compose build --pull app matcher web && docker compose run --rm --no-deps -T app php artisan kolabriva:check-production && docker compose run --rm migrate && docker compose up -d --no-build --wait --wait-timeout 180 && docker compose ps"
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" "$remote_command"

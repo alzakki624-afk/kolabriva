@@ -1,0 +1,15 @@
+x-published-php: &published-php
+  image: ghcr.io/${GHCR_OWNER:-alzakki624-afk}/kolabriva-php:${IMAGE_TAG:?Tentukan tag rilis Kolabriva}
+  build: !reset null
+
+services:
+  app: *published-php
+  worker: *published-php
+  scheduler: *published-php
+  migrate: *published-php
+  web:
+    image: ghcr.io/${GHCR_OWNER:-alzakki624-afk}/kolabriva-web:${IMAGE_TAG:?Tentukan tag rilis Kolabriva}
+    build: !reset null
+  matcher:
+    image: ghcr.io/${GHCR_OWNER:-alzakki624-afk}/kolabriva-matcher:${IMAGE_TAG:?Tentukan tag rilis Kolabriva}
+    build: !reset null

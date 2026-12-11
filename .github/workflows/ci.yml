@@ -1,0 +1,204 @@
+name: Kolabriva CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      run_load:
+        description: Jalankan pengujian staging dengan 100 pengguna sintetis
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kolabriva-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php-postgres:
+    name: PHP / Laravel / PostgreSQL RLS
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres-ci-password
+          POSTGRES_DB: kolabriva_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d kolabriva_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    defaults:
+      run:
+        working-directory: server
+    env:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      APP_DEBUG: false
+      APP_URL: http://localhost
+      DB_CONNECTION: pgsql_migrator
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: kolabriva_test
+      DB_USERNAME: kolabriva_runtime
+      DB_PASSWORD: runtime-ci-password
+      DB_SSLMODE: disable
+      MIGRATION_DB_USERNAME: kolabriva_migrator
+      MIGRATION_DB_PASSWORD: migrator-ci-password
+      DEFAULT_TENANT_SLUG: uin-suska-riau
+      TENANT_INVITE_CODE: ci-invite-code-not-for-production
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      BCRYPT_ROUNDS: 4
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: bcmath, curl, dom, exif, gd, intl, mbstring, opcache, pcntl, pdo_pgsql, pgsql, xml, xmlwriter, zip
+          coverage: none
+      - name: Create isolated PostgreSQL roles
+        run: |
+          PGPASSWORD=postgres-ci-password psql -h 127.0.0.1 -U postgres -d kolabriva_test -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE kolabriva_migrator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD 'migrator-ci-password';
+          CREATE ROLE kolabriva_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD 'runtime-ci-password';
+          GRANT CONNECT ON DATABASE kolabriva_test TO kolabriva_migrator, kolabriva_runtime;
+          GRANT USAGE, CREATE ON SCHEMA public TO kolabriva_migrator;
+          GRANT USAGE ON SCHEMA public TO kolabriva_runtime;
+          ALTER DEFAULT PRIVILEGES FOR ROLE kolabriva_migrator IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO kolabriva_runtime;
+          ALTER DEFAULT PRIVILEGES FOR ROLE kolabriva_migrator IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO kolabriva_runtime;
+          SQL
+      - name: Validate Composer manifest
+        run: composer validate --no-check-publish
+      - name: Install locked PHP dependencies
+        run: mkdir -p bootstrap/cache storage/framework/{cache/data,sessions,views} storage/logs && composer install --no-interaction --prefer-dist --no-progress
+      - name: Dependency vulnerability audit
+        run: composer audit --no-interaction
+      - name: PHP syntax check
+        run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
+      - name: Run Laravel and PostgreSQL RLS tests
+        run: |
+          php artisan route:cache
+          php artisan view:cache
+          php artisan test
+
+  rust-matcher:
+    name: Rust matching service
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Check Rust formatting and diagnostics
+        run: |
+          cargo fmt --manifest-path matcher/Cargo.toml -- --check
+          cargo clippy --locked --manifest-path matcher/Cargo.toml --all-targets -- -D warnings
+      - name: Test matcher
+        run: cargo test --locked --manifest-path matcher/Cargo.toml
+
+  frontend-static:
+    name: Frontend static checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript syntax
+        run: find server/public/assets tests/load tests/browser \( -name '*.js' -o -name '*.cjs' \) -print0 | xargs -0 -n1 node --check
+
+  compose-smoke:
+    name: Boot complete stack and render pages
+    runs-on: ubuntu-latest
+    needs: [php-postgres, rust-matcher, frontend-static]
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate isolated CI configuration
+        run: |
+          cp server/.env.example .env
+          sed -i "s|^APP_KEY=.*|APP_KEY=base64:$(openssl rand -base64 32)|" .env
+          for key in POSTGRES_PASSWORD DB_PASSWORD MIGRATION_DB_PASSWORD REDIS_PASSWORD MATCHER_API_KEY TENANT_INVITE_CODE; do
+            sed -i "s|^$key=.*|$key=$(openssl rand -hex 32)|" .env
+          done
+      - name: Build, migrate, start, and verify HTTP entry points
+        run: |
+          docker compose build app matcher web
+          docker compose run --rm migrate
+          docker compose up -d --wait --wait-timeout 180
+          curl --retry 3 -fsS http://localhost:8080/ | grep -F 'pub-landing'
+          curl -fsS http://localhost:8080/login | grep -F 'csrf-token'
+          curl -fsS http://localhost:8080/assets/workspace.js > /dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Accept: application/json' http://localhost:8080/api/user)" = '401'
+          docker compose exec -T app php artisan view:cache
+          docker compose exec -T app sh -ec 'test ! -e .env && test ! -e .env.testing'
+          docker compose run --rm --no-deps -T -e APP_ENV=production -e APP_URL=https://kolabriva.example.test -e SESSION_SECURE_COOKIE=true -e MAIL_MAILER=smtp -e MAIL_HOST=smtp.example.test -e MAIL_FROM_ADDRESS=info@kolabriva.example.test app php artisan kolabriva:check-production
+      - name: Prepare isolated browser accounts
+        env:
+          FIXTURE_COUNT: ${{ inputs.run_load && '100' || '3' }}
+        run: |
+          mkdir -m 700 "$RUNNER_TEMP/kolabriva-browser"
+          docker compose run --rm --no-deps --user "$(id -u):$(id -g)" -e APP_ENV=testing \
+            -v "$PWD/tests/load:/qa:ro" -v "$RUNNER_TEMP/kolabriva-browser:/qa-results" \
+            migrate php -d sys_temp_dir=/qa-results /qa/prepare.php "$FIXTURE_COUNT" --admin
+          fixture="$(find "$RUNNER_TEMP/kolabriva-browser" -type f -name 'kolabriva-qa-*' -print -quit)"
+          test -s "$fixture"
+          echo "TEST_ACCOUNTS_FILE=$fixture" >> "$GITHUB_ENV"
+          echo "TEST_ADMIN_ACCOUNTS_FILE=$fixture" >> "$GITHUB_ENV"
+          echo "TEST_MODULE_ACCOUNTS_FILE=$fixture" >> "$GITHUB_ENV"
+          mkdir -m 700 "$RUNNER_TEMP/kolabriva-sound"
+          docker compose run --rm --no-deps --user "$(id -u):$(id -g)" -e APP_ENV=testing \
+            -v "$PWD/tests/load:/qa:ro" -v "$RUNNER_TEMP/kolabriva-sound:/qa-results" \
+            migrate php -d sys_temp_dir=/qa-results /qa/prepare.php 3
+          sound_fixture="$(find "$RUNNER_TEMP/kolabriva-sound" -type f -name 'kolabriva-qa-*' -print -quit)"
+          test -s "$sound_fixture"
+          echo "TEST_SOUND_ACCOUNTS_FILE=$sound_fixture" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify responsive pages, preferences and keyboard controls in Chrome
+        working-directory: tests/browser
+        run: |
+          npm ci --no-audit
+          npm run test:notification-delivery
+          npm test
+          npm run test:profile-photo
+          npm run test:navbar
+          npm run test:admin
+          npm run test:admin-gallery
+          npm run test:form-images
+          npm run test:native-modules
+          npm run test:member-modules
+          npm run test:campus-features
+          npm run test:campus-content
+          npm run test:a11y-admin
+          npm run test:a11y
+      - name: Install k6 for requested load run
+        if: inputs.run_load
+        uses: grafana/setup-k6-action@v1
+      - name: Test public pages and 100 authenticated users on two replicas
+        if: inputs.run_load
+        env:
+          BASE_URL: http://localhost:8080
+        run: |
+          docker compose up -d --no-build --scale app=2 --wait --wait-timeout 180
+          k6 run --quiet tests/load/public-smoke.js
+          TEST_USERS_JSON="$(cat "$TEST_ACCOUNTS_FILE")" k6 run --quiet tests/load/authenticated-api.js
+      - name: Stop CI services
+        if: always()
+        run: docker compose down --volumes

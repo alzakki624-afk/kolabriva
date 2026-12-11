@@ -1,0 +1,24 @@
+{
+  "name": "kolabriva-browser-checks",
+  "private": true,
+  "scripts": {
+    "test": "node smoke.cjs",
+    "test:a11y": "node accessibility.cjs",
+    "test:admin": "node admin.cjs",
+    "test:admin-gallery": "node admin-gallery.cjs",
+    "test:notification-delivery": "node notification-delivery.cjs",
+    "test:a11y-admin": "node admin-accessibility.cjs",
+    "test:profile-photo": "node profile-photo.cjs",
+    "test:navbar": "node navigation-contour.cjs",
+    "test:native-modules": "node native-modules.cjs",
+    "test:campus-features": "node campus-features.cjs",
+    "test:member-modules": "node member-modules.cjs",
+    "test:form-images": "node form-images.cjs",
+    "test:campus-content": "node campus-content.cjs",
+    "test:public-engines": "node public-engines.cjs"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1",
+    "playwright-core": "^1.55.0"
+  }
+}

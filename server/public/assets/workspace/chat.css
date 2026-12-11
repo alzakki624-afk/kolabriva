@@ -1,0 +1,128 @@
+.wk-chat-log {
+    max-height: clamp(12rem, 48svh, 34rem);
+    overflow: auto;
+    margin: 12px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 10px 3px;
+    scrollbar-width: thin;
+}
+.wk-chat-start {
+    margin: auto;
+    text-align: center;
+    max-width: 100%;
+}
+.wk-chat-start > span {
+    width: 50px;
+    height: 50px;
+    border-radius: 18px;
+    background: var(--wk-mint);
+    color: #203c56;
+    display: grid;
+    place-items: center;
+    margin: 0 auto 14px;
+}
+.wk-chat-start .wk-toolbar {
+    justify-content: center;
+    margin-top: 15px;
+}
+.wk-message {
+    border-radius: 18px;
+    padding: 11px 15px;
+    max-width: min(88%, 70ch);
+    background: var(--wk-wash);
+    align-self: flex-start;
+}
+.wk-message small {
+    font-weight: 650;
+    font-size: 0.73rem;
+}
+.wk-message p {
+    font-size: 0.94rem;
+    line-height: 1.55;
+    margin-top: 4px;
+}
+.from-user {
+    background: var(--wk-mint);
+    color: #18374a;
+    align-self: flex-end;
+}
+.wk-chat-log[data-empty] {
+    min-height: 10.5rem;
+    max-height: none;
+    height: auto;
+    justify-content: center;
+}
+.wk-chat-layout[data-compact-history] {
+    grid-template-columns: minmax(0, 1fr);
+}
+.wk-chat-layout[data-compact-history] .wk-chat-history {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 14px;
+}
+.wk-chat-layout[data-compact-history] .wk-history-item {
+    width: auto;
+    max-width: 100%;
+    margin: 0;
+}
+.wk .wk-chat-compose {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 9px;
+    margin-top: 12px;
+}
+.wk-chat-compose .wk-field,
+.wk-chat-compose .wk-button {
+    width: 100%;
+    min-width: 0;
+}
+.wk .wk-chat-compose textarea {
+    --composer-height: 4.25rem;
+    display: block;
+    box-sizing: border-box;
+    height: var(--composer-height);
+    min-height: var(--composer-height);
+    max-height: calc(2 * var(--composer-height));
+    resize: none;
+    overflow-y: auto;
+}
+@supports (field-sizing: content) {
+    .wk .wk-chat-compose textarea {
+        height: auto;
+        field-sizing: content;
+    }
+}
+.wk-chat > small {
+    display: block;
+    margin-top: 10px;
+}
+.wk-history-item {
+    width: 100%;
+    min-width: 0;
+    text-align: left;
+    justify-content: flex-start;
+    background: none;
+    border: 0;
+    color: inherit;
+    margin-top: 5px;
+    overflow-wrap: anywhere;
+    font-size: 0.89rem;
+}
+@media (max-width: 760px) {
+    .wk-chat-layout {
+        gap: 12px;
+    }
+    .wk-chat .wk-widget-head {
+        flex-wrap: wrap;
+    }
+}
+.wk-message .wk-text {
+    display: inline-flex;
+    margin-top: 4px;
+    font-size: 0.76rem;
+    min-height: 34px;
+}

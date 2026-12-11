@@ -1,0 +1,119 @@
+.wk-person .wk-avatar,
+.wk-person-dialog .wk-avatar,
+.wk-profile > .wk-avatar {
+    width: 58px;
+    height: 58px;
+    font-size: 1.2rem;
+}
+.wk-profile {
+    margin-bottom: 18px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+}
+.wk-profile > div {
+    flex: 1;
+}
+.wk-profile .wk-tags {
+    margin-top: 10px;
+}
+.wk-note {
+    align-items: flex-start;
+    padding: 16px 4px;
+    border-bottom: 1px solid var(--wk-edge);
+}
+.wk-note.is-new {
+    border-inline-start: 3px solid #79a7a0;
+    padding-inline-start: 12px;
+}
+.wk-note-icon {
+    background: var(--wk-wash);
+    width: 34px;
+    height: 34px;
+    border-radius: 12px;
+}
+.wk-note h3 {
+    font-size: 1.04rem;
+}
+.wk-note p {
+    margin: 4px 0;
+}
+.wk-note .wk-toolbar {
+    margin-top: 4px;
+}
+@media (max-width: 760px) {
+    .wk-person .wk-avatar {
+        width: 49px;
+        height: 49px;
+    }
+}
+@media (max-width: 520px) {
+    .wk-profile > .wk-button {
+        margin-left: 0;
+    }
+    .wk-profile > .wk-avatar {
+        width: 45px;
+        height: 45px;
+        font-size: 0.92rem;
+    }
+    .wk-profile > div {
+        min-width: 140px;
+    }
+}
+.wk-profile-reminder {
+    margin-top: 16px;
+    padding: 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.wk-profile-reminder h2 {
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+.wk-profile-reminder p,
+.wk-wizard-step small {
+    font-size: 0.83rem;
+    color: var(--muted);
+}
+.wk-profile-reminder progress,
+.wk-wizard-step progress {
+    display: block;
+    width: min(220px, 100%);
+    height: 6px;
+    margin-top: 7px;
+    accent-color: #479388;
+}
+.wk-goal-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+.wk-goal {
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 6px 11px;
+    min-height: 36px;
+    font-size: 0.82rem;
+}
+.wk-goal[aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--surface);
+}
+.wk-report-row {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+}
+.wk-report-row small {
+    overflow-wrap: anywhere;
+    color: var(--muted);
+}
+.wk-note-day {
+    font-size: 0.86rem;
+    font-weight: 600;
+    padding: 15px 4px 5px;
+    color: var(--muted);
+}

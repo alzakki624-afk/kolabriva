@@ -1,0 +1,97 @@
+{
+  "run": "03-fpm-laravel-cache",
+  "started_at": "2026-12-11T11:55:30+07:00",
+  "generator": "k6 v2.4.0 (Windows)",
+  "environment": {
+    "host": "WSL2 Ubuntu",
+    "vcpus": 8,
+    "memory_gib": 3.75,
+    "php": "8.4.27 FPM",
+    "postgresql": "18.7",
+    "rust_profile": "release",
+    "app_replicas": 2,
+    "fpm_max_children_per_replica": 20,
+    "fpm_database_connection_reuse": true,
+    "laravel_config_and_route_cache": true
+  },
+  "scenario": {
+    "synthetic_accounts": 100,
+    "ramp_up_seconds": 300,
+    "full_capacity_seconds": 90,
+    "ramp_down_seconds": 15,
+    "requests_per_iteration": 5,
+    "think_time_seconds": 5,
+    "peak_virtual_users": 100
+  },
+  "http": {
+    "requests": 15400,
+    "failed": 0,
+    "requests_per_second": 37.698308
+  },
+  "iterations": 3040,
+  "checks": {
+    "passed": 15300,
+    "total": 15300
+  },
+  "dashboard_latency_ms": {
+    "mean": 624.1,
+    "min": 19.85,
+    "median": 454.41,
+    "max": 3920.0,
+    "p90": 1410.0,
+    "p95": 1760.0,
+    "p99": 2450.0
+  },
+  "thresholds": {
+    "dashboard_p95_lt_1500ms": false,
+    "http_failure_rate_lt_2_percent": true,
+    "check_pass_rate_gt_98_percent": true
+  },
+  "endpoint_latency_ms": {
+    "profile": {
+      "mean": 561.81,
+      "min": 23.92,
+      "median": 416.44,
+      "max": 3050.0,
+      "p90": 1270.0,
+      "p95": 1590.0,
+      "p99": 2180.0
+    },
+    "projects": {
+      "mean": 774.78,
+      "min": 39.6,
+      "median": 618.76,
+      "max": 3920.0,
+      "p90": 1650.0,
+      "p95": 2020.0,
+      "p99": 2700.0
+    },
+    "people": {
+      "mean": 749.6,
+      "min": 32.5,
+      "median": 586.75,
+      "max": 3800.0,
+      "p90": 1630.0,
+      "p95": 2030.0,
+      "p99": 2660.0
+    },
+    "notifications": {
+      "mean": 513.37,
+      "min": 19.85,
+      "median": 354.31,
+      "max": 3530.0,
+      "p90": 1190.0,
+      "p95": 1500.0,
+      "p99": 2270.0
+    },
+    "portfolio": {
+      "mean": 520.94,
+      "min": 25.43,
+      "median": 373.2,
+      "max": 3310.0,
+      "p90": 1170.0,
+      "p95": 1500.0,
+      "p99": 2190.0
+    }
+  }
+}

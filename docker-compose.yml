@@ -1,0 +1,186 @@
+name: kolabriva
+
+x-runtime: &runtime
+  APP_NAME: Kolabriva
+  SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+  APP_ENV: ${APP_ENV:-production}
+  APP_DEBUG: ${APP_DEBUG:-false}
+  APP_KEY: ${APP_KEY:?Set APP_KEY}
+  APP_URL: ${APP_URL:-http://localhost:8080}
+  ASSET_URL: ${ASSET_URL:-}
+  DB_CONNECTION: pgsql
+  DB_HOST: postgres
+  DB_PORT: 5432
+  DB_DATABASE: ${DB_DATABASE:-kolabriva}
+  DB_USERNAME: kolabriva_runtime
+  DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+  DB_SSLMODE: ${DB_SSLMODE:-prefer}
+  REDIS_HOST: redis
+  REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+  SESSION_DRIVER: redis
+  SESSION_ENCRYPT: "true"
+  SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-true}
+  SESSION_LIFETIME: ${SESSION_LIFETIME:-120}
+  SANCTUM_STATEFUL_DOMAINS: ${SANCTUM_STATEFUL_DOMAINS:-localhost:8080}
+  CACHE_STORE: redis
+  QUEUE_CONNECTION: redis
+  TENANT_INVITE_CODE: ${TENANT_INVITE_CODE:?Set TENANT_INVITE_CODE}
+  DEFAULT_TENANT_SLUG: ${DEFAULT_TENANT_SLUG:-uin-suska-riau}
+  TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+  MATCHER_URL: http://matcher:8081
+  MATCHER_API_KEY: ${MATCHER_API_KEY:?Set MATCHER_API_KEY}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
+  AI_BASE_URL: ${AI_BASE_URL:-https://api.dattioai.com/v1}
+  AI_API_KEY: ${AI_API_KEY:-}
+  AI_MODEL: ${AI_MODEL:-deepseek-v4-flash}
+  AI_TIMEOUT: ${AI_TIMEOUT:-18}
+  MAIL_MAILER: ${MAIL_MAILER:-smtp}
+  MAIL_HOST: ${MAIL_HOST:-}
+  MAIL_TIMEOUT: ${MAIL_TIMEOUT:-10}
+  MAIL_PORT: ${MAIL_PORT:-587}
+  MAIL_USERNAME: ${MAIL_USERNAME:-}
+  MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+  MAIL_SCHEME: ${MAIL_SCHEME:-}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-noreply@example.id}
+  MAIL_FROM_NAME: Kolabriva
+  LOG_CHANNEL: ${LOG_CHANNEL:-stack}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+
+x-php: &php
+  image: kolabriva-php:${IMAGE_TAG:-local}
+  build: {context: ., dockerfile: Dockerfile}
+  restart: unless-stopped
+  environment: *runtime
+  volumes: [app_storage:/var/www/html/storage]
+  networks: [private, egress]
+  security_opt: [no-new-privileges:true]
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis: {condition: service_healthy}
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${DB_DATABASE:-kolabriva}
+      DB_RUNTIME_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      MIGRATION_DB_PASSWORD: ${MIGRATION_DB_PASSWORD:?Set MIGRATION_DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./infra/postgres/01-create-roles.sh:/docker-entrypoint-initdb.d/01-create-roles.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ${DB_DATABASE:-kolabriva}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [private]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$${REDIS_PASSWORD}\""]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    volumes: [redis_data:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$${REDIS_PASSWORD}\" redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [private]
+
+  matcher:
+    image: kolabriva-matcher:${IMAGE_TAG:-local}
+    build: {context: ., dockerfile: matcher/Dockerfile}
+    restart: unless-stopped
+    environment:
+      MATCHER_API_KEY: ${MATCHER_API_KEY:?Set MATCHER_API_KEY}
+      APP_ENV: production
+      APP_URL: http://matcher:8081
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: 8081
+      LOG_CHANNEL: stderr
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8081/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks: [private]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  app:
+    <<: *php
+    environment:
+      <<: *runtime
+      DB_FPM_REUSE: ${DB_FPM_REUSE:-true}
+      FPM_MAX_CHILDREN: ${FPM_MAX_CHILDREN:-8}
+    tmpfs:
+      - /var/www/html/bootstrap/cache:rw,nosuid,nodev,noexec,mode=0700,uid=82,gid=82
+    command: ["/usr/local/bin/kolabriva-fpm"]
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1',9000) ? 0 : 1);"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  worker:
+    <<: *php
+    user: www-data
+    command: ["php", "artisan", "queue:work", "redis", "--sleep=1", "--tries=3", "--timeout=60", "--max-time=3600"]
+
+  scheduler:
+    <<: *php
+    user: www-data
+    command: ["php", "artisan", "schedule:work"]
+
+  migrate:
+    image: kolabriva-php:${IMAGE_TAG:-local}
+    profiles: [operations]
+    networks: [private]
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      APP_ENV: production
+      APP_KEY: ${APP_KEY:?Set APP_KEY}
+      DB_CONNECTION: pgsql_migrator
+      DB_HOST: postgres
+      DB_DATABASE: ${DB_DATABASE:-kolabriva}
+      MIGRATION_DB_USERNAME: kolabriva_migrator
+      MIGRATION_DB_PASSWORD: ${MIGRATION_DB_PASSWORD:?Set MIGRATION_DB_PASSWORD}
+      DB_SSLMODE: ${DB_SSLMODE:-prefer}
+      DEFAULT_TENANT_SLUG: ${DEFAULT_TENANT_SLUG:-uin-suska-riau}
+      CACHE_STORE: array
+    command: ["php", "artisan", "migrate", "--database=pgsql_migrator", "--seed", "--force"]
+
+  web:
+    image: kolabriva-web:${IMAGE_TAG:-local}
+    build: {context: ., dockerfile: infra/nginx/Dockerfile}
+    restart: unless-stopped
+    ports: ["${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8080}:80"]
+    depends_on:
+      app: {condition: service_healthy}
+      matcher: {condition: service_healthy}
+    networks: [private, edge]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/api/ready && wget -q -O /dev/null http://127.0.0.1/"]
+      interval: 10s
+      timeout: 4s
+      retries: 8
+    security_opt: [no-new-privileges:true]
+
+networks:
+  private: {internal: true}
+  edge: {}
+  egress: {}
+
+volumes:
+  postgres_data:
+  redis_data:
+  app_storage:

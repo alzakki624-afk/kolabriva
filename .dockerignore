@@ -1,0 +1,15 @@
+.git
+.github
+.env
+.env.*
+**/.env
+**/.env.*
+**/client_secret_*.apps.googleusercontent.com.json
+**/vendor
+**/node_modules
+**/target
+**/storage
+**/bootstrap/cache/*.php
+**/.phpunit*
+README.md
+docs

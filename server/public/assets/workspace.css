@@ -1,0 +1,86 @@
+@import url('./workspace/components.css');
+@import url('./workspace/account.css');
+@import url('./workspace/chat.css');
+@import url('./workspace/avatar.css');
+@import url('./workspace/home.css');
+@import url('./workspace/loading.css');
+
+.wk,
+.wk-dialog {
+    --wk-paper: var(--surface);
+    --wk-wash: var(--panel-bg);
+    --wk-edge: var(--line);
+    --wk-secondary: var(--muted);
+    --wk-dark: var(--action);
+    --wk-mint: #cbdff4;
+    --wk-flow-width: 46rem;
+    --wk-gutter: clamp(14px, 4vw, 32px);
+    --wk-section-gap: clamp(16px, 2.4vw, 24px);
+    --wk-card-radius: clamp(20px, 2.8vw, 29px);
+    --wk-surface-alpha: calc(1 - (1 - var(--glass-opacity)) * var(--glass-intensity));
+}
+.wk-inline-tools {
+    display: inline-flex;
+    align-items: center;
+}
+.wk-inline-tools .wk-round {
+    width: 44px;
+    height: 44px;
+    min-width: 0;
+    display: grid;
+    place-items: center;
+    position: relative;
+    border-radius: 50%;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+}
+.wk-icon {
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.wk-heading h1 {
+    font-size: clamp(1.65rem, 3.8vw, 2.45rem);
+    font-weight: 660;
+    letter-spacing: -0.05em;
+}
+.wk-heading {
+    align-items: center;
+    gap: 12px;
+    margin-block: 8px 20px;
+}
+.wk :is(.wk-panel, .wk-list-card, .wk-profile, .wk-chat, .wk-chat-history, .wk-filters) {
+    border-radius: 20px;
+}
+.wk .wk-button,
+.wk .wk-period,
+.wk-dialog .wk-button {
+    min-height: 44px;
+    border: 1px solid var(--line);
+    border-radius: 30px;
+    background: var(--panel-bg);
+    color: var(--ink);
+}
+.wk .wk-period {
+    padding-block: 0;
+}
+.wk .wk-button.wk-primary,
+.wk-dialog .wk-button.wk-primary {
+    background: var(--action);
+    border-color: transparent;
+    color: var(--on-action);
+}
+.wk .wk-text,
+.wk-dialog .wk-text {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    color: var(--accent);
+    font-weight: 630;
+}
+@media (hover: hover) {
+    .wk-inline-tools .wk-round:hover {
+        background: color-mix(in srgb, var(--tint-color, var(--accent)) 13%, var(--surface));
+        color: var(--ink);
+    }
+}

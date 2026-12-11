@@ -1,0 +1,77 @@
+.wk-avatar,
+.wk-tool .wk-initials {
+    position: relative;
+    overflow: hidden;
+}
+
+[data-avatar-image] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.wk-avatar-editor {
+    display: grid;
+    gap: 10px;
+    padding-block: 6px 14px;
+    min-width: 0;
+}
+
+:is(.wk, .wk-dialog) .wk-avatar-editor [hidden] {
+    display: none;
+}
+
+.wk-avatar-overview {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.wk-avatar-overview strong,
+.wk-avatar-overview small {
+    display: block;
+}
+
+.wk-avatar-overview small,
+.wk-avatar-feedback {
+    color: var(--muted);
+    font-size: 0.84rem;
+}
+
+.wk-avatar-overview [data-avatar-preview] {
+    display: grid;
+    flex: 0 0 64px;
+}
+
+.wk-avatar-overview :is(.wk-avatar, canvas) {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+}
+
+.wk-avatar-picker {
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+}
+
+.wk-avatar-picker:focus-within {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.wk-avatar-picker input[type='file'] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.wk-avatar-feedback:empty {
+    margin: 0;
+    height: 0;
+}

@@ -1,0 +1,122 @@
+#shared-dialog[open]:has(.preference-panel),
+#shared-dialog:has(.preference-panel) #shared-dialog-body,
+.preference-panel { display: flex; flex-direction: column; min-height: 0 }
+#shared-dialog[open]:has(.preference-panel) { overflow: hidden }
+#shared-dialog:has(.preference-panel) .dialog-header { flex: none }
+.pref-scroll {
+    overflow: auto; overscroll-behavior: contain;
+    scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+    padding: 4px; margin: -4px; scroll-padding-block: 8px;
+}
+.pref-group { margin: 0; padding: 0; border: 0; min-width: 0 }
+.pref-group + .pref-group { margin-top: 20px }
+.pref-group legend { padding: 0; margin-bottom: 8px; font-size: .82rem; font-weight: 740; color: var(--muted) }
+.pref-themes {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px;
+    padding: 3px; border: 1px solid var(--line); border-radius: 15px;
+    background: color-mix(in srgb, var(--surface) 94%, var(--muted));
+}
+.pref-themes button {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 44px; padding: 5px; font-size: .84rem; font-weight: 650;
+    border: 0; border-radius: 11px; background: transparent; color: var(--muted);
+}
+.pref-themes button[aria-pressed=true] { background: var(--action); color: var(--on-action) }
+.pref-themes svg { inline-size: 17px; block-size: 17px; flex: none }
+
+.pref-preview {
+    display: grid; place-items: center; min-height: 136px; padding: 16px;
+    border-radius: 18px; border: 1px solid var(--line);
+    background: #92b3d7 url("../media/glass-silk.webp") 46% 56% / cover;
+}
+.pref-preview .glass {
+    display: flex; align-items: flex-end; width: min(88%, 258px); min-height: 98px;
+    padding: 10px; border-radius: 18px; overflow: hidden; color: var(--ink);
+}
+/* A shifted crop of the same scene lets the highlight bend at the sample's edge. */
+.pref-preview .glass::after {
+    content: ""; position: absolute; z-index: -1; inset: 2px; border-radius: inherit; pointer-events: none;
+    background: url("../media/glass-silk.webp") 54% 64% / 138% auto;
+    opacity: calc((1 - var(--glass-opacity)) * var(--glass-intensity));
+    filter: blur(calc(var(--glass-blur) * .14)) saturate(var(--glass-saturation)) brightness(var(--glass-brightness));
+}
+@media(prefers-reduced-transparency: reduce), (forced-colors: active) {
+    .pref-preview .glass::after { display: none }
+}
+.pref-sample-caption {
+    display: grid; gap: 2px; padding: 6px 9px; border-radius: 9px;
+    background: color-mix(in srgb, var(--panel-bg) 91%, transparent);
+}
+.pref-preview span { font-size: .74rem; font-weight: 650; color: var(--muted) }
+.pref-preview strong { font-size: .96rem; line-height: 1.35; letter-spacing: -.025em }
+.pref-ranges { margin-top: 10px }
+.preference-row {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+    gap: 0 8px; font-size: .88rem; font-weight: 600;
+}
+.preference-row output { color: var(--accent); font-size: .84rem; font-variant-numeric: tabular-nums }
+.preference-row input[type=range] {
+    appearance: none; width: 100%; min-width: 0; height: 44px; margin: -3px 0 0;
+    grid-column: 1 / -1; background: transparent; cursor: pointer; accent-color: var(--accent);
+}
+.preference-row input[type=range]::-webkit-slider-runnable-track {
+    height: 4px; border-radius: 8px;
+    background: linear-gradient(to right, var(--accent) var(--range-fill), var(--line) var(--range-fill));
+}
+.preference-row input[type=range]::-webkit-slider-thumb {
+    appearance: none; width: 19px; height: 19px; margin-top: -7.5px;
+    background: var(--panel-bg); border: 2px solid var(--accent); border-radius: 50%;
+}
+.preference-row input[type=range]::-moz-range-track { height: 4px; border-radius: 8px; background: var(--line) }
+.preference-row input[type=range]::-moz-range-progress { height: 4px; background: var(--accent) }
+.preference-row input[type=range]::-moz-range-thumb { background: var(--panel-bg); border: 2px solid var(--accent); border-radius: 50% }
+.pref-check {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    min-height: 46px; border-bottom: 1px solid var(--line); font-size: .91rem; cursor: pointer;
+}
+.pref-check input { width: 19px; height: 19px; flex: none; accent-color: var(--accent) }
+.pref-audio {
+    display: grid; gap: 8px; min-width: 0; margin: 12px 0 0; padding: 0; border: 0;
+    font-size: .88rem; font-weight: 600;
+}
+.pref-audio select, .pref-listen {
+    min-height: 44px; color: var(--ink); background: var(--panel-bg); border: 1px solid var(--line);
+    padding: 6px 12px; border-radius: var(--radius-control); font: inherit;
+}
+.pref-listen { display: inline-flex; align-items: center; justify-content: center; gap: 8px; justify-self: start }
+.pref-audio :disabled { cursor: default; color: var(--muted) }
+.pref-audio-status { color: var(--muted); font-size: .8rem; font-weight: 500 }
+.pref-audio-status:empty { display: none }
+.pref-reset {
+    min-height: 44px; margin-top: 8px; padding: 4px 0; color: var(--accent);
+    background: transparent; border: 0; font-weight: 650; text-decoration: underline; text-underline-offset: .24em;
+}
+.pref-actions {
+    display: grid; grid-template-columns: 1fr 1.5fr; gap: 10px; flex: none;
+    padding-top: 14px; margin-top: 14px; border-top: 1px solid var(--line);
+}
+.pref-actions button {
+    min-height: 46px; padding: .65rem 1.1rem; border: 1px solid var(--line);
+    border-radius: var(--radius-control); background: var(--panel-bg); color: var(--ink); font-weight: 650;
+}
+.pref-actions [data-save] { background: var(--action); color: var(--on-action); border-color: transparent }
+@media(min-width: 1024px) {
+    #shared-dialog[open]:has(.preference-panel) {
+        width: min(440px, 40vw);
+        max-height: calc(100dvh - 32px);
+        margin: auto max(16px, env(safe-area-inset-right)) auto auto;
+        padding: 24px;
+    }
+}
+.pref-status:not(:empty) { margin-top: 10px; font-size: .88rem; font-weight: 600 }
+.pref-actions [data-cancel]:hover, .pref-themes button:not([aria-pressed=true]):hover {
+    background: color-mix(in srgb, var(--panel-bg) 83%, var(--muted));
+}
+@media(max-width:600px) {
+    #shared-dialog:has(.preference-panel) .dialog-header { margin-bottom: 12px }
+    .pref-actions { padding-top: 10px; margin-top: 10px }
+}
+@media(forced-colors:active) {
+    .pref-themes button[aria-pressed=true] { outline: 2px solid Highlight }
+    .preference-row input[type=range] { appearance: auto }
+}
