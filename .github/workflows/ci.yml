@@ -158,15 +158,22 @@ jobs:
           suites=(test:notification-delivery test test:profile-photo test:navbar test:admin
             test:admin-gallery test:form-images test:native-modules test:member-modules
             test:campus-features test:campus-content test:a11y-admin test:a11y)
+          failed=()
           for suite in "${suites[@]}"; do
+            echo "::group::$suite"
             # Each suite represents independent users with their own data and API quota.
             options=(--admin)
             if [[ "$suite" == test:notification-delivery ]]; then options=(); fi
             fixture="$(bash tests/load/ci-fixture.sh 3 "${options[@]}")"
             TEST_ACCOUNTS_FILE="$fixture" TEST_ADMIN_ACCOUNTS_FILE="$fixture" \
               TEST_MODULE_ACCOUNTS_FILE="$fixture" TEST_SOUND_ACCOUNTS_FILE="$fixture" \
-              npm --prefix tests/browser run "$suite"
+              npm --prefix tests/browser run "$suite" || failed+=("$suite")
+            echo "::endgroup::"
           done
+          if (( ${#failed[@]} )); then
+            printf 'Failed browser suite: %s\n' "${failed[@]}" >&2
+            exit 1
+          fi
       - name: Install k6 for requested load run
         if: inputs.run_load
         uses: grafana/setup-k6-action@v1

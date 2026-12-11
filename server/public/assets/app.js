@@ -4,6 +4,7 @@
     const modal = document.querySelector('#shared-dialog');
     const body = document.querySelector('#shared-dialog-body');
     let opener;
+    let focusBeforeOpen;
     let toastTimer;
     let notificationAudio;
 
@@ -14,7 +15,10 @@
         else if (modal.dispatchEvent(new Event('cancel', {cancelable: true}))) closeDialog();
     }
     function dialog(title, content, trigger = document.activeElement) {
-        if (!modal.open) opener = trigger;
+        if (!modal.open) {
+            opener = trigger;
+            focusBeforeOpen = document.activeElement;
+        }
         document.querySelector('#shared-dialog-title').textContent = title;
         body.replaceChildren(content);
         if (!modal.open) modal.showModal();
@@ -30,10 +34,15 @@
         if (event.target === modal && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom)) requestDialogClose();
     });
     modal?.addEventListener('close', () => {
+        // A close event is queued. Another dialog or the user's next control may already be active.
+        if (modal.open) return;
         body.replaceChildren();
+        const active = document.activeElement;
         const destination = opener?.isConnected ? opener : document.querySelector('#wk-content');
-        destination?.focus({preventScroll: true});
-        opener = null;
+        if (active === document.body || active === focusBeforeOpen || modal.contains(active)) {
+            destination?.focus({preventScroll: true});
+        }
+        opener = focusBeforeOpen = null;
     });
 
     function toast(message) {

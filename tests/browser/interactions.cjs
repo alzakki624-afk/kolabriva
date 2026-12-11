@@ -238,7 +238,17 @@ async function verifyDashboardKeyboard(page) {
     await page.keyboard.press('Escape');
     assert.ok(await agenda.evaluate(el => el === document.activeElement));
     const period = page.locator('#wk-period');
-    await period.focus();
+    await agenda.press('Enter');
+    await page.locator('#shared-dialog[open]').waitFor();
+    // Move on from the agenda before the browser dispatches its queued close event.
+    await period.evaluate(async control => {
+        const dialog = document.querySelector('#shared-dialog');
+        const closed = new Promise(resolve => dialog.addEventListener('close', resolve, {once: true}));
+        window.Kolabriva.closeDialog();
+        control.focus();
+        await closed;
+    });
+    assert.ok(await period.evaluate(el => el === document.activeElement), 'Dialog yang ditutup mempertahankan fokus berikutnya');
     await pauseRequest(page, url => url.pathname === '/api/dashboard' && url.searchParams.get('days') === '14',
         'GET', async release => {
             const requested = page.waitForRequest(req => new URL(req.url()).searchParams.get('days') === '14');
